@@ -174,6 +174,24 @@
   }
   .empty .big{font-size:40px;margin-bottom:12px}
   .empty p{font-size:15px}
+  .actress-toolbar{grid-column:1/-1;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .actress-toolbar .sort-label{color:var(--muted);font-size:12.5px;font-weight:600}
+  .sort-btn{padding:5px 11px;border-radius:999px;background:var(--surface);color:var(--muted);border:1px solid var(--border);font-size:12.5px;font-weight:600;transition:all .2s}
+  .sort-btn:hover{color:var(--text);border-color:#404040}
+  .sort-btn.active{color:#000;border-color:#e5e5e5;background:#e5e5e5}
+  .actress-card{display:flex;flex-direction:column;text-align:start;background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);color:var(--text);padding:0;transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
+  .actress-card:hover{transform:translateY(-5px);box-shadow:var(--shadow-hover);border-color:#404040}
+  .actress-card:hover .thumb img.loaded{transform:scale(1.045)}
+  .actress-body{padding:11px 13px 13px;display:flex;flex-direction:column;gap:5px}
+  .actress-name{direction:ltr;text-align:left;font-size:14.5px;font-weight:700;line-height:1.35}
+  .actress-counts{font-size:12px;color:var(--muted);direction:ltr;text-align:left}
+  .actress-counts b{color:var(--text)}
+  .actress-header{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .back-btn{padding:6px 13px;border-radius:999px;background:var(--surface);color:var(--text);border:1px solid var(--border);font-size:13px;font-weight:700;transition:all .2s}
+  .back-btn:hover{border-color:#404040;background:var(--surface-2)}
+  .actress-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border-radius:999px;background:#e5e5e5;color:#000;font-size:13px;font-weight:700}
+  .actress-chip .chip-name{direction:ltr}
+  .actress-chip .chip-count{font-size:11.5px;background:rgba(0,0,0,.14);padding:0 7px;border-radius:999px;direction:ltr}
   footer{
     max-width:1440px;margin:0 auto;padding:0 20px 34px;
     color:var(--muted-2);font-size:12.5px;text-align:center;
@@ -182,8 +200,8 @@
     .header-inner{padding:7px 12px;gap:5px}
     h1{font-size:16px}
     .controls{flex-direction:column;align-items:stretch;gap:5px}
-    .tabs{overflow:visible}
-    .tab{flex:1;justify-content:center;padding:5px 6px}
+    .tabs{overflow-x:auto;scrollbar-width:none}
+    .tab{flex:0 0 auto;justify-content:center;padding:5px 9px}
     main{padding:12px 12px 44px}
     .grid{grid-template-columns:repeat(2,1fr);gap:12px}
     .card-body{padding:10px 11px 12px;gap:7px}
@@ -217,6 +235,7 @@
         <button class="tab active" data-tab="all" type="button">الكل <span class="count">1,221</span></button>
         <button class="tab" data-tab="BLACKED" type="button"><span dir="ltr">BLACKED</span> <span class="count">748</span></button>
         <button class="tab" data-tab="BLACKEDraw" type="button"><span dir="ltr">BLACKEDraw</span> <span class="count">473</span></button>
+        <button class="tab" data-tab="actresses" type="button">الممثلات <span class="count" id="actressCount">592</span></button>
       </nav>
     </div>
   </div>
@@ -236,6 +255,8 @@ const searchInput = document.getElementById("search");
 const resultCount = document.getElementById("resultCount");
 const tabs = Array.from(document.querySelectorAll(".tab"));
 let activeTab = "all";
+let selectedActress = null;
+let actressSort = "count";
 
 /* ---------- display helpers ---------- */
 function cleanTitle(title){
@@ -250,6 +271,30 @@ function extractDate(title){
 }
 const PLAY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.14v13.72c0 .8.87 1.3 1.56.88l10.5-6.86a1.04 1.04 0 0 0 0-1.76L9.56 4.26A1.04 1.04 0 0 0 8 5.14z"/></svg>';
 const EXT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>';
+
+/* ---------- actresses ---------- */
+function actressNames(title){
+  const stripped = title.replace(/^Blacked(Raw)?\s+/i, "");
+  const m = stripped.match(/^\d{4}\.\d{2}\.\d{2}\s+(.+?)\s+-\s+/);
+  if (!m) return [];
+  return m[1].split(/,|&|\band\b/i).map((n) => n.trim()).filter(Boolean);
+}
+const ACTRESS_MAP = new Map();
+for (const rec of DATA){
+  for (const name of actressNames(rec.t)){
+    let a = ACTRESS_MAP.get(name);
+    if (!a){
+      a = { name, total:0, counts:{}, first:rec, videos:[] };
+      ACTRESS_MAP.set(name, a);
+    }
+    a.total++;
+    a.counts[rec.s] = (a.counts[rec.s] || 0) + 1;
+    a.videos.push(rec);
+  }
+}
+const ACTRESSES = Array.from(ACTRESS_MAP.values());
+document.getElementById("actressCount").textContent =
+  ACTRESSES.length.toLocaleString("en-US");
 
 /* ---------- rendering ---------- */
 function buildCard(rec){
@@ -330,11 +375,103 @@ function buildHeading(section, count){
   return h;
 }
 
+function buildActressCard(a){
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = "actress-card";
+  card.title = a.name;
+  const thumb = document.createElement("div");
+  thumb.className = "thumb";
+  const placeholder = document.createElement("div");
+  placeholder.className = "placeholder";
+  const initial = document.createElement("div");
+  initial.className = "initial";
+  initial.textContent = a.name.split(/\s+/).map((w) => w[0]).slice(0,2).join("");
+  placeholder.append(initial);
+  const img = document.createElement("img");
+  img.alt = a.name;
+  img.loading = "lazy";
+  img.referrerPolicy = "no-referrer";
+  img.addEventListener("load", () => img.classList.add("loaded"), { once:true });
+  img.addEventListener("error", () => { img.removeAttribute("src"); img.classList.remove("loaded"); }, { once:true });
+  if (a.first.thumb) img.src = "https://filester.me" + a.first.thumb;
+  thumb.append(placeholder, img);
+  const body = document.createElement("div");
+  body.className = "actress-body";
+  const name = document.createElement("div");
+  name.className = "actress-name";
+  name.textContent = a.name;
+  const counts = document.createElement("div");
+  counts.className = "actress-counts";
+  const parts = ["<b>" + a.total + "</b> فيديو"];
+  if (a.counts.BLACKED) parts.push("BLACKED " + a.counts.BLACKED);
+  if (a.counts.BLACKEDraw) parts.push("BLACKEDraw " + a.counts.BLACKEDraw);
+  counts.innerHTML = parts.join(" · ");
+  body.append(name, counts);
+  card.append(thumb, body);
+  card.addEventListener("click", () => {
+    selectedActress = a.name;
+    render();
+    window.scrollTo({ top:0 });
+  });
+  return card;
+}
+
+function renderActresses(words, query){
+  let list = ACTRESSES.filter((a) => {
+    if (!words.length) return true;
+    const hay = a.name.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+  list = list.slice().sort((x, y) => actressSort === "alpha"
+    ? x.name.localeCompare(y.name)
+    : (y.total - x.total) || x.name.localeCompare(y.name));
+
+  grid.textContent = "";
+  resultCount.innerHTML = "عرض <b>" + list.length.toLocaleString("en-US") +
+    "</b> من <b>" + ACTRESSES.length.toLocaleString("en-US") + "</b> ممثلة" +
+    (query ? " — نتائج البحث عن «" + query.replace(/</g, "&lt;") + "»" : "");
+
+  const frag = document.createDocumentFragment();
+  const toolbar = document.createElement("div");
+  toolbar.className = "actress-toolbar";
+  const label = document.createElement("span");
+  label.className = "sort-label";
+  label.textContent = "الترتيب:";
+  toolbar.append(label);
+  for (const [mode, text] of [["count","بالأكثر فيديوهات"],["alpha","أبجدي"]]){
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sort-btn" + (actressSort === mode ? " active" : "");
+    btn.textContent = text;
+    btn.addEventListener("click", () => { actressSort = mode; render(); });
+    toolbar.append(btn);
+  }
+  frag.append(toolbar);
+
+  if (!list.length){
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.innerHTML = '<div class="big">🔍</div><p>لا توجد ممثلة مطابقة. جرّب كلمات أقل.</p>';
+    frag.append(empty);
+    grid.append(frag);
+    return;
+  }
+  for (const a of list) frag.append(buildActressCard(a));
+  grid.append(frag);
+}
+
 function render(){
   const query = searchInput.value.trim().toLowerCase();
   const words = query ? query.split(/\s+/) : [];
-  const filtered = DATA.filter((rec) => {
-    if (activeTab !== "all" && rec.s !== activeTab) return false;
+  if (activeTab === "actresses" && !selectedActress){
+    renderActresses(words, query);
+    return;
+  }
+  const actress = selectedActress ? ACTRESS_MAP.get(selectedActress) : null;
+  const source = actress ? actress.videos : DATA;
+  const filtered = source.filter((rec) => {
+    if (!actress && activeTab !== "all" && rec.s !== activeTab) return false;
     if (!words.length) return true;
     const hay = rec.t.toLowerCase();
     return words.every((w) => hay.includes(w));
@@ -350,16 +487,44 @@ function render(){
     const empty = document.createElement("div");
     empty.className = "empty";
     empty.innerHTML = '<div class="big">🔍</div><p>لا توجد نتائج مطابقة. جرّب كلمات أقل أو غيّر القسم.</p>';
+    if (actress){
+      const back = document.createElement("button");
+      back.type = "button";
+      back.className = "back-btn";
+      back.textContent = "→ رجوع للممثلات";
+      back.addEventListener("click", () => { selectedActress = null; render(); });
+      empty.append(document.createElement("br"), back);
+    }
     grid.append(empty);
     return;
   }
 
   const frag = document.createDocumentFragment();
+  if (actress){
+    const head = document.createElement("div");
+    head.className = "actress-header";
+    const back = document.createElement("button");
+    back.type = "button";
+    back.className = "back-btn";
+    back.textContent = "→ رجوع للممثلات";
+    back.addEventListener("click", () => { selectedActress = null; render(); });
+    const chip = document.createElement("span");
+    chip.className = "actress-chip";
+    const chipName = document.createElement("span");
+    chipName.className = "chip-name";
+    chipName.textContent = actress.name;
+    const chipCount = document.createElement("span");
+    chipCount.className = "chip-count";
+    chipCount.textContent = actress.total;
+    chip.append(chipName, chipCount);
+    head.append(back, chip);
+    frag.append(head);
+  }
   let lastSection = null;
   const sectionCounts = {};
   for (const rec of filtered) sectionCounts[rec.s] = (sectionCounts[rec.s] || 0) + 1;
   for (const rec of filtered){
-    if (activeTab === "all" && rec.s !== lastSection){
+    if ((activeTab === "all" || actress) && rec.s !== lastSection){
       frag.append(buildHeading(rec.s, sectionCounts[rec.s]));
       lastSection = rec.s;
     }
@@ -376,7 +541,11 @@ searchInput.addEventListener("input", () => {
 for (const tab of tabs){
   tab.addEventListener("click", () => {
     activeTab = tab.dataset.tab;
+    selectedActress = null;
     for (const t of tabs) t.classList.toggle("active", t === tab);
+    searchInput.placeholder = activeTab === "actresses"
+      ? "ابحث عن ممثلة… مثال: Gianna Dior"
+      : "ابحث بالاسم… مثال: Gianna Dior";
     render();
   });
 }
